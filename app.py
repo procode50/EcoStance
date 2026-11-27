@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import os
 os.environ["GRADIO_SSR_MODE"] = "false"
+# Run CompactStudentSLM cleanly on CPU (~50ms latency, zero ZeroGPU quota burn, no CUDA init errors)
+os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
 try:
     import spaces
