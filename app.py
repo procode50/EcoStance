@@ -6,9 +6,17 @@ Serves:
 """
 from __future__ import annotations
 
+import os
+os.environ["GRADIO_SSR_MODE"] = "false"
+
+try:
+    import spaces
+except ImportError:
+    spaces = None
+
 import csv
 import io
-import os
+import socket
 import sys
 import tempfile
 from pathlib import Path
@@ -16,11 +24,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import gradio as gr
 import torch
-
-try:
-    import spaces
-except ImportError:
-    spaces = None
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
@@ -241,5 +244,8 @@ app = gr.mount_gradio_app(fastapi_app, demo, path="/")
 
 if __name__ == "__main__":
     import uvicorn
-    port = int(os.getenv("PORT", "7860"))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    gradio_port = os.getenv("GRADIO_SERVER_PORT")
+    env_port = os.getenv("PORT")
+    target_port = int(gradio_port or env_port or "7860")
+    print(f"[*] HF Space Launch Env: PORT={env_port}, GRADIO_SERVER_PORT={gradio_port}, target={target_port}")
+    uvicorn.run(app, host="0.0.0.0", port=target_port)
