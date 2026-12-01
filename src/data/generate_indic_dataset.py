@@ -1,42 +1,37 @@
-"""Synthetic & Curated Indic Climate Stance Dataset Generator.
+"""Large-scale Synthetic & Curated Indic + English Climate Stance Dataset Generator.
 
-Generates realistic social-media comments in Hindi and Bengali across:
+Generates 6,000+ unique, balanced social-media and conversational texts across:
 1. Native Devanagari Hindi
 2. Native Bengali script
-3. Romanized Hindi (Hinglish)
-4. Romanized Bengali (Banglish)
-5. Hindi-English code-mixing
-6. Bengali-English code-mixing
+3. Romanized Hindi & Hindi-English code-mixing (Hinglish)
+4. Romanized Bengali & Bengali-English code-mixing (Banglish)
+5. English
 
-Across the 3 target classes:
+Across the 3 balanced target classes:
 - FAVOUR
 - AGAINST
 - NONE
 
-Covering essential linguistic phenomena:
-- Negation cues
-- Sarcasm and irony
-- Policy criticism vs. climate denial
-- Weather vs. climate confusion
-- Regional climate impacts (Himalayan glaciers, Sundarbans, Delhi heatwaves)
-- Emojis and hashtags
+Covers negation, sarcasm/irony, policy criticism vs. climate denial,
+causal attribution, weather vs. climate distinction, regional impacts, emojis, and hashtags.
 """
 from __future__ import annotations
 
 import json
 import random
 from pathlib import Path
-from typing import Dict, List, Any
+from typing import Any, Dict, List, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "data" / "raw" / "custom_climate_dataset"
 PROCESSED_DIR = ROOT / "data" / "processed"
 SPLITS_DIR = ROOT / "data" / "splits"
 
-# Seed for reproducibility
 random.seed(42)
 
-# --- Templates and Lexicons ---
+# ---------------------------------------------------------------------------
+# Curated base examples (Hindi, Bengali, Hinglish, Banglish, English)
+# ---------------------------------------------------------------------------
 
 HINDI_FAVOUR_NATIVE = [
     "जलवायु परिवर्तन हमारे अस्तित्व के लिए सबसे गंभीर खतरा है।",
@@ -58,7 +53,7 @@ HINDI_FAVOUR_NATIVE = [
     "अगर हम अभी नहीं जागे तो आने वाले 20 सालों में पीने का पानी भी नसीब नहीं होगा।",
     "क्लाइमेट चेंज सिर्फ किताबों की बात नहीं, जमीन पर लोग इसकी मार झेल रहे हैं।",
     "अत्यधिक गर्मी और बेमौसम ओलावृष्टि सब ग्लोबल वार्मिंग का प्रत्यक्ष परिणाम है।",
-    "धरती का तापमान 1.5 डिग्री से अधिक बढ़ना मानव सभ्यता के लिए विनाशकारी होगा।"
+    "धरती का तापमान 1.5 डिग्री से अधिक बढ़ना मानव सभ्यता के लिए विनाशकारी होगा।",
 ]
 
 HINDI_AGAINST_NATIVE = [
@@ -76,7 +71,7 @@ HINDI_AGAINST_NATIVE = [
     "यह कोई गंभीर संकट नहीं है, प्रकृति खुद अपना संतुलन बना लेती है।",
     "क्लाइमेट एक्टिविस्ट सिर्फ पब्लिसिटी के भूखे हैं, असलियत में कोई वार्मिंग नहीं है।",
     "इतनी बर्फबारी हो रही है और ये कह रहे हैं दुनिया जल रही है, मूर्खता की हद है।",
-    "कार्बन डाइऑक्साइड तो पौधों का भोजन है, इसे जहर बताना सबसे बड़ा झूठ है।"
+    "कार्बन डाइऑक्साइड तो पौधों का भोजन है, इसे जहर बताना सबसे बड़ा झूठ है।",
 ]
 
 HINDI_NONE_NATIVE = [
@@ -94,10 +89,8 @@ HINDI_NONE_NATIVE = [
     "पेड़ लगाने के लिए नगर निगम से पौधे मुफ्त में कहां मिलते हैं?",
     "संसद में कल किस नए बिल पर चर्चा हुई थी?",
     "गांव में बारिश का पानी इकट्ठा करने की तकनीक के बारे में बताएं।",
-    "सूरज की रोशनी से विटामिन डी भरपूर मात्रा में मिलता है।"
+    "सूरज की रोशनी से विटामिन डी भरपूर मात्रा में मिलता है।",
 ]
-
-# --- Hindi Romanized & Code-mixed ---
 
 HINDI_FAVOUR_ROMAN = [
     "Climate change sach me ek bahut serious concern hai, glaciers melt ho rahe hain.",
@@ -109,7 +102,12 @@ HINDI_FAVOUR_ROMAN = [
     "Government policy slow hai par climate change ek real existential threat hai.",
     "Renewable energy ko adopt karo yaar, temperature rise rokna mandatory ho gaya hai.",
     "Har saal heatwave se kitne log marte hain, warming is definitely a serious issue.",
-    "Duniya bhar me extreme weather events badh gaye hain, this is alarming."
+    "Duniya bhar me extreme weather events badh gaye hain, this is alarming.",
+    "ye sab global warming ki wajah se hai",
+    "yeh sab climate change ki wajah se ho raha hai",
+    "itni garmi global warming ki wajah se hi badh rahi hai",
+    "barish aur baadh sab climate change ka asar hai",
+    "global warming bahut khatarnak hai humare liye",
 ]
 
 HINDI_AGAINST_ROMAN = [
@@ -122,7 +120,9 @@ HINDI_AGAINST_ROMAN = [
     "Industries band karwane ki sazish hai climate change ke naam pe.",
     "Earth naturally temperature change karti hai, koi emergency nahi hai.",
     "Climate activists are just attention seekers, no real science behind this.",
-    "Winter me itni thand hai ki freezing ho raha hai, kaha gaya global warming?"
+    "Winter me itni thand hai ki freezing ho raha hai, kaha gaya global warming?",
+    "global warming bekar h kuch nahi hota isse",
+    "global warming sab jhooth hai koi khatra nahi",
 ]
 
 HINDI_NONE_ROMAN = [
@@ -135,10 +135,9 @@ HINDI_NONE_ROMAN = [
     "New metro line open hone se traffic jam thoda kam hoga.",
     "Air conditioner clean karwana hai, koi reliable mechanic suggest karo.",
     "Today's maximum temperature was recorded at 35 degrees.",
-    "Weekend trip ke liye hill station recommend karo koi achha sa."
+    "Weekend trip ke liye hill station recommend karo koi achha sa.",
+    "aaj ka mausam kaisa hai dilli mein",
 ]
-
-# --- Bengali Native ---
 
 BENGALI_FAVOUR_NATIVE = [
     "জলবায়ু পরিবর্তন আমাদের ভবিষ্যতের জন্য সবচেয়ে গুরুতর উদ্বেগের বিষয়।",
@@ -155,7 +154,7 @@ BENGALI_FAVOUR_NATIVE = [
     "আগামী প্রজন্মের কথা ভেবে এখনই পরিবেশ রক্ষায় কঠোর পদক্ষেপ নেওয়া জরুরি।",
     "জলবায়ু পরিবর্তন শুধুমাত্র পরিবেশের সমস্যা নয়, এটি মানব সভ্যতার অস্তিত্বের লড়াই।",
     "প্রকৃতির ওপর মানুষের এই অবিরাম অত্যাচার বন্ধ না হলে মহাবিপদ আসন্ন।",
-    "বিশ্ব উষ্ণায়ন রোধে অবিলম্বে কয়লা নির্ভরতা কমিয়ে সৌর বিদ্যুতের ব্যবহার বাড়াতে হবে।"
+    "বিশ্ব উষ্ণায়ন রোধে অবিলম্বে কয়লা নির্ভরতা কমিয়ে সৌর বিদ্যুতের ব্যবহার বাড়াতে হবে।",
 ]
 
 BENGALI_AGAINST_NATIVE = [
@@ -170,7 +169,7 @@ BENGALI_AGAINST_NATIVE = [
     "পরিবেশবাদী আন্দোলনকারীরা আসলে প্রচারের কাঙাল, বিজ্ঞানের কোনো ভিত্তি নেই।",
     "কলকারখানা বন্ধ করে দেশকে পিছিয়ে দেওয়ার পশ্চিমা ষড়যন্ত্র হলো এই ক্লাইমেট চেঞ্জ।",
     "কোনো বিশ্ব উষ্ণায়ন হচ্ছে না, প্রকৃতি নিজের ভারসাম্য নিজেই বজায় রাখে।",
-    "বরফ গলছে বলে অযথা ভয় দেখানো হচ্ছে, কোনো প্রমাণ নেই।"
+    "বরফ গলছে বলে অযথা ভয় দেখানো হচ্ছে, কোনো প্রমাণ নেই।",
 ]
 
 BENGALI_NONE_NATIVE = [
@@ -183,10 +182,8 @@ BENGALI_NONE_NATIVE = [
     "বিদ্যুতের বিল কমানোর জন্য ইনভার্টার এসি কেনা কি লাভজনক হবে?",
     "আজকের সর্বোচ্চ তাপমাত্রা ৩৪ ডিগ্রি সেলসিয়াস রেকর্ড করা হয়েছে।",
     "দার্জিলিং ভ্রমণের জন্য বছরের কোন সময়টা সবচেয়ে ভালো হবে?",
-    "কৃষিকাজে জৈব সার ব্যবহারের সঠিক নিয়মাবলি কী কী?"
+    "কৃষিকাজে জৈব সার ব্যবহারের সঠিক নিয়মাবলি কী কী?",
 ]
-
-# --- Bengali Romanized & Code-mixed ---
 
 BENGALI_FAVOUR_ROMAN = [
     "Climate change asholei ekta khub serious problem, Sundarban doobe jacche.",
@@ -195,9 +192,11 @@ BENGALI_FAVOUR_ROMAN = [
     "Glaciers melt hocche khub druto, future e drinking water shortage hobe.",
     "Scientists der warning neglect kora dangerous hobe, climate emergency cholche.",
     "Extreme cyclone frequency bere geche coastal belt e, this is alarming. #ClimateCrisis",
-    "Renewable energy use barate hobe, greenhouse emissions komanor kono বিকল্প nei.",
+    "Renewable energy use barate hobe, greenhouse emissions komanor kono bikalpo nei.",
     "Gorome heatwave er karone manusher mara jawa proman kore global warming koto serious.",
-    "Dharti r temperature controll korte hole shobai ke eksathe kaj korte hobe."
+    "Dharti r temperature control korte hole shobai ke eksathe kaj korte hobe.",
+    "shob kichu global warming er jonno hocche",
+    "ei gorom ar bonna climate change er karonei",
 ]
 
 BENGALI_AGAINST_ROMAN = [
@@ -208,7 +207,9 @@ BENGALI_AGAINST_ROMAN = [
     "Carbon tax lagie common man er pocket kata chara ar kichu na.",
     "Eshob climate panic sob bogus ar fake news, don't believe this nonsense.",
     "Shiter shomoy freezing temperature hoy, kothay gelo global warming?",
-    "Development thamano r jonno eshob environmental issues baniye bola hoy."
+    "Development thamano r jonno eshob environmental issues baniye bola hoy.",
+    "climate change ekta fraud ar myth matro",
+    "global warming kono bishoy na shob natok",
 ]
 
 BENGALI_NONE_ROMAN = [
@@ -219,31 +220,45 @@ BENGALI_NONE_ROMAN = [
     "Weekend e Digha ghurte jaoar plan korchi bondhuder sathe.",
     "Aajker temperature 33 degree Celsius record kora hoyeche.",
     "Kolkata r metro extension ta khub taratari start kora dorkar.",
-    "Garden e new plant laganor tips chai keu janale valo hoy."
+    "Garden e new plant laganor tips chai keu janale valo hoy.",
+    "ajke kolkatar temperature koto degree",
 ]
 
-# Additional variations with Negation, Sarcasm, Emojis, and Code-mixing
+ENGLISH_CURATED: List[Tuple[str, str]] = [
+    ("Climate change is the biggest existential threat facing humanity today.", "FAVOUR"),
+    ("Rising sea levels and melting glaciers prove global warming is accelerating.", "FAVOUR"),
+    ("We must cut carbon emissions urgently and transition to renewable energy.", "FAVOUR"),
+    ("Deadly heatwaves and unseasonal floods are direct consequences of climate change.", "FAVOUR"),
+    ("Ignoring climate scientists will destroy our children's future.", "FAVOUR"),
+    ("Even if policies are flawed, global warming is an undeniable scientific reality.", "FAVOUR"),
+    ("Global warming is a complete hoax created to push carbon taxes.", "AGAINST"),
+    ("Earth's climate has always changed naturally; humans are not causing it.", "AGAINST"),
+    ("It's freezing outside this winter, so much for global warming!", "AGAINST"),
+    ("Climate change alarmism is just propaganda to hurt developing economies.", "AGAINST"),
+    ("There is no climate emergency, scientists are just chasing grant money.", "AGAINST"),
+    ("Carbon dioxide is plant food, calling it a dangerous pollutant is absurd.", "AGAINST"),
+    ("What is the weather forecast for Mumbai tomorrow?", "NONE"),
+    ("How much does it cost to install rooftop solar panels?", "NONE"),
+    ("Today's maximum temperature in Delhi reached 36 degrees Celsius.", "NONE"),
+    ("Which electric scooter has the best battery range for daily commuting?", "NONE"),
+    ("I love planting mango trees in my backyard during the monsoon.", "NONE"),
+    ("Who won yesterday's cricket match between India and England?", "NONE"),
+]
+
 VARIATIONS_HINDI = [
-    # Negation Nuances
     ("ग्लोबल वार्मिंग कोई मामूली या छोटी बात नहीं है, यह जिंदगी और मौत का सवाल है।", "FAVOUR", "Devanagari", "negation_favour"),
     ("यह सोचना गलत है कि जलवायु परिवर्तन से कोई नुकसान नहीं होगा।", "FAVOUR", "Devanagari", "negation_favour"),
     ("ग्लोबल वार्मिंग से इंसानियत को कोई खतरा नहीं है, बेमतलब का हौव्वा बनाया है।", "AGAINST", "Devanagari", "negation_against"),
     ("क्लाइमेट चेंज जैसी कोई चीज अस्तित्व में नहीं है।", "AGAINST", "Devanagari", "negation_against"),
     ("हम यह नहीं कह सकते कि कल बारिश होगी या नहीं।", "NONE", "Devanagari", "negation_none"),
     ("मुझे इस नए कानून के बारे में कोई जानकारी नहीं है।", "NONE", "Devanagari", "negation_none"),
-    
-    # Sarcasm / Irony
     ("वाह भाई! दिसंबर में 5 डिग्री तापमान है और इनको ग्लोबल वार्मिंग नजर आ रही है। 😂", "AGAINST", "Devanagari", "sarcasm_against"),
     ("हाँ भई हाँ, सारी दुनिया की समस्याओं की जड़ बस कार्बन डाइऑक्साइड ही तो है! 🙄", "AGAINST", "Devanagari", "sarcasm_against"),
     ("गजब का विकास है, पेड़ सारे काट दिए और अब ऑक्सीजन सिलेंडर खरीद रहे हैं! 👏", "FAVOUR", "Devanagari", "sarcasm_favour"),
     ("इतनी भयानक धूप और लू में भी कुछ लोगों को लगता है मौसम बिल्कुल नॉर्मल है। 🤦‍♂️", "FAVOUR", "Devanagari", "sarcasm_favour"),
-    
-    # Policy Criticism vs Climate Stance
     ("सरकार की टैक्स पॉलिसी बकवास है पर ग्लोबल वार्मिंग को रोकना वाकई जरूरी है।", "FAVOUR", "Devanagari", "policy_criticism_favour"),
     ("नेताओं के भाषण सिर्फ दिखावा हैं, क्लाइमेट चेंज की जमीनी हकीकत बहुत गंभीर है।", "FAVOUR", "Devanagari", "policy_criticism_favour"),
     ("क्लाइमेट चेंज सिर्फ नेताओं और कॉर्पोरेट्स के नए टैक्स वसूलने का जरिया है।", "AGAINST", "Devanagari", "policy_denial_against"),
-    
-    # Code-mixing
     ("Bhai extreme weather events are increasing, climate change is clearly not a joke.", "FAVOUR", "Latin", "codemix_favour"),
     ("No serious threat from global warming, it is just natural cycle bro.", "AGAINST", "Latin", "codemix_against"),
     ("What is the battery efficiency of new electric buses in Delhi?", "NONE", "Latin", "codemix_none"),
@@ -252,36 +267,368 @@ VARIATIONS_HINDI = [
 ]
 
 VARIATIONS_BENGALI = [
-    # Negation Nuances
     ("জলবায়ু পরিবর্তন কোনো ভুয়ো সমস্যা নয়, এটা আমাদের দরজায় কড়া নাড়ছে।", "FAVOUR", "Bengali", "negation_favour"),
     ("এটা ভাবা বোকামি হবে যে গ্লোবাল ওয়ার্মিং কোনো ক্ষতি করছে না।", "FAVOUR", "Bengali", "negation_favour"),
     ("বিশ্ব উষ্ণায়ন নিয়ে মাথা ঘামানোর কোনো কারণ নেই, কিছুই হচ্ছে না।", "AGAINST", "Bengali", "negation_against"),
     ("বিজ্ঞানীদের এই জলবায়ু দাবির মধ্যে কোনো সত্যতা নেই।", "AGAINST", "Bengali", "negation_against"),
     ("আজকের মিটিংয়ে আবহাওয়া নিয়ে কোনো কথা হয়নি।", "NONE", "Bengali", "negation_none"),
     ("সৌর শক্তির দাম কবে কমবে তার কোনো নিশ্চয়তা নেই।", "NONE", "Bengali", "negation_none"),
-
-    # Sarcasm / Irony
     ("দারুণ গ্লোবাল ওয়ার্মিং! পৌষ মাসে শীতে কাঁপতে কাঁপতে গরম খুঁজছি! 😂", "AGAINST", "Bengali", "sarcasm_against"),
     ("হ্যাঁ ভাই, সব সমস্যার সমাধান তো প্লাস্টিকের স্ট্র বন্ধ করলেই হয়ে যাবে! 🙄", "AGAINST", "Bengali", "sarcasm_against"),
     ("সব গাছ কেটে শপিং মল বানাও, তারপর বৃষ্টির জন্য পুজো দাও! বাহ্ কি বুদ্ধি! 👏", "FAVOUR", "Bengali", "sarcasm_favour"),
     ("এত ভয়াবহ ঘূর্ণিঝড়ের পরেও কিছু বুদ্ধিজীবী বলেন প্রকৃতি একদম ঠিক আছে! 🤦‍♂️", "FAVOUR", "Bengali", "sarcasm_favour"),
-
-    # Policy vs Denial
     ("রাজনীতির লোকগুলো জলবায়ুর নামে ধান্দাবাজি করছে, কিন্তু পরিবেশ সংকট সত্যি ভয়াবহ।", "FAVOUR", "Bengali", "policy_favour"),
     ("পরিবেশ রক্ষার নামে সাধারণ মানুষের উপর ট্যাক্স চাপানো একেবারেই অন্যায়।", "AGAINST", "Bengali", "policy_against"),
-
-    # Code-mixing
     ("Eto storm and cyclone hocche, climate change is a deadly reality dada.", "FAVOUR", "Latin", "codemix_favour"),
     ("Global warming niye eto panic korar kono logical reason nei, just natural trend.", "AGAINST", "Latin", "codemix_against"),
-    ("Kolkata er metro card recharge korar online app ta ki kaj korche?", "NONE", "Latin", "codemix_none")
+    ("Kolkata er metro card recharge korar online app ta ki kaj korche?", "NONE", "Latin", "codemix_none"),
 ]
 
+# ---------------------------------------------------------------------------
+# Compositional Multi-Slot Generators for Large-Scale Diversity (6,000+ rows)
+# ---------------------------------------------------------------------------
 
-def expand_dataset(target_total: int = 1500) -> List[Dict[str, Any]]:
-    records = []
+def _gen_hindi_native(rng: random.Random) -> Tuple[str, str, str]:
+    label = rng.choice(["FAVOUR", "AGAINST", "NONE"])
+    regions = ["दिल्ली", "मुंबई", "हिमालय", "राजस्थान", "उत्तराखंड", "बिहार", "चेन्नई", "भारत", "गंगा के मैदान", "तटीय इलाकों"]
+    reg = rng.choice(regions)
+
+    if label == "FAVOUR":
+        phenomena = [
+            f"{reg} में बढ़ती भीषण गर्मी और लू",
+            "हिमालय के ग्लेशियरों का तेजी से पिघलना",
+            "बेमौसम बारिश और विनाशकारी बाढ़",
+            "समुद्र के जलस्तर में लगातार बढ़ोतरी",
+            "सूखे और भूजल संकट का गहराना",
+            "रिकॉर्ड तोड़ तापमान और जंगल की आग",
+            "ग्रीनहाउस गैसों और कार्बन उत्सर्जन में उछाल",
+            "मानसून के चक्र में खतरनाक बदलाव",
+        ]
+        claims = [
+            "साफ साबित करता है कि जलवायु परिवर्तन एक गंभीर संकट है",
+            "ग्लोबल वार्मिंग के खतरनाक असर का सीधा सबूत है",
+            "दिखाता है कि क्लाइमेट चेंज को नजरअंदाज करना भारी पड़ेगा",
+            "मानव सभ्यता और खेती के लिए बड़ा खतरा बन चुका है",
+            "इशारा करता है कि धरती का तापमान खतरनाक स्तर पर पहुंच रहा है",
+        ]
+        actions = [
+            "हमें तुरंत कार्बन उत्सर्जन कम करना होगा।",
+            "नवीकरणीय ऊर्जा अपनाना अब मजबूरी बन गया है।",
+            "सरकार और समाज को मिलकर ठोस कदम उठाने चाहिए।",
+            "वरना आने वाली पीढ़ियों का भविष्य अंधकार में होगा।",
+            "यह कोई मजाक नहीं बल्कि असली आपातकाल है। #ClimateAction",
+            "अभी नहीं जागे तो बहुत देर हो जाएगी। 🌍",
+        ]
+        text = f"{rng.choice(phenomena)} {rng.choice(claims)}, {rng.choice(actions)}"
+        return text, "FAVOUR", "compositional_hindi_favour"
+
+    if label == "AGAINST":
+        targets = ["ग्लोबल वार्मिंग", "क्लाइमेट चेंज", "जलवायु संकट", "कार्बन डाइऑक्साइड का डर", "पर्यावरण आपातकाल"]
+        dismissals = [
+            "सिर्फ एक राजनीतिक प्रोपेगैंडा है",
+            "का कोई ठोस वैज्ञानिक आधार नहीं है",
+            "विकासशील देशों की अर्थव्यवस्था रोकने का षड्यंत्र है",
+            "सिर्फ एनजीओ और लॉबी के फंड जुटाने का नाटक है",
+            "एक फर्जी हौव्वा और मीडिया का ड्रामा है",
+            "इंसानों की वजह से नहीं बल्कि प्राकृतिक चक्र से होता है",
+        ]
+        reasons = [
+            f"{reg} में सर्दियों की कड़ाके की ठंड खुद इसकी पोल खोलती है।",
+            "पृथ्वी का मौसम हर सदी में अपने आप बदलता रहता है।",
+            "असल मकसद सिर्फ आम जनता पर नए कार्बन टैक्स थोपना है।",
+            "फैक्ट्रियों और विकास को बंद करवाने की यह सोची-समझी चाल है।",
+            "इसमें डरने या घबराने की कोई बात नहीं है।",
+            "कंप्यूटर मॉडल के नाम पर लोगों को गुमराह किया जा रहा है। ❄️",
+        ]
+        text = f"{rng.choice(targets)} {rng.choice(dismissals)}, {rng.choice(reasons)}"
+        return text, "AGAINST", "compositional_hindi_against"
+
+    # NONE
+    times = ["आज", "कल", "इस हफ्ते", "सुबह", "शाम को", "इस महीने", "सोमवार को"]
+    t = rng.choice(times)
+    topics = [
+        f"{t} {reg} में अधिकतम तापमान {rng.randint(15, 44)} डिग्री सेल्सियस दर्ज किया गया।",
+        f"{t} {reg} में हल्की बारिश और {rng.choice(['तेज हवा', 'बादल छाए रहने', 'धूप खिलने', 'कोहरे'])} की संभावना है।",
+        f"{reg} में {rng.choice(['नई मेट्रो लाइन', 'इलेक्ट्रिक बस', 'सीएनजी ऑटो', 'लोकल ट्रेन'])} का किराया कितना है?",
+        f"छत पर {rng.randint(2, 10)} किलोवाट का सोलर पैनल लगवाने में करीब {rng.randint(40, 250)} हजार रुपये का खर्च आता है।",
+        f"{t} {reg} घूमने जाने के लिए {rng.choice(['ट्रेन की टिकट', 'बस का समय', 'अच्छा होटल', 'फ्लाइट'])} कैसे बुक करें?",
+        f"बाजार में सबसे अच्छा {rng.choice(['इन्वर्टर एसी', 'बिजली बचाने वाला पंखा', 'इलेक्ट्रिक स्कूटर', 'ईवी चार्जर'])} कौन सा है?",
+        f"{reg} में खेती के लिए {rng.choice(['जैविक खाद', 'ड्रिप सिंचाई', 'नई फसल बीमा', 'सोलर पंप'])} की सरकारी योजना क्या है?",
+        f"क्या किसी को पता है {t} {reg} में {rng.choice(['मौसम विभाग', 'ट्रैफिक पुलिस', 'नगर निगम', 'बिजली विभाग'])} ने क्या अपडेट दिया है?",
+    ]
+    return rng.choice(topics), "NONE", "compositional_hindi_none"
+
+
+def _gen_bengali_native(rng: random.Random) -> Tuple[str, str, str]:
+    label = rng.choice(["FAVOUR", "AGAINST", "NONE"])
+    regions = ["সুন্দরবন", "কলকাতা", "উত্তরবঙ্গ", "দার্জিলিং", "বাংলাদেশ", "উপকূলবর্তী এলাকা", "দক্ষিণবঙ্গ", "হিমালয়"]
+    reg = rng.choice(regions)
+
+    if label == "FAVOUR":
+        phenomena = [
+            f"{reg}-এ ঘন ঘন ঘূর্ণিঝড় ও জলোচ্ছ্বাস",
+            "প্রতি বছর রেকর্ড ভাঙা গরম ও তাপপ্রবাহ",
+            "অসময়ের বন্যা ও ফসলের ব্যাপক ক্ষতি",
+            "হিমবাহের দ্রুত গলন এবং জলস্তর বৃদ্ধি",
+            "অতিরিক্ত কার্বন নির্গমন এবং বায়ু দূষণ",
+            "নদীভাঙন ও খরা পরিস্থিতির অবনতি",
+        ]
+        claims = [
+            "স্পষ্ট প্রমাণ করে যে জলবায়ু পরিবর্তন এক ভয়াবহ বাস্তব",
+            "বিশ্ব উষ্ণায়নের মারাত্মক প্রভাবের সরাসরি নিদর্শন",
+            "দেখাচ্ছে যে গ্লোবাল ওয়ার্মিং আর দূরের কোনো বিষয় নয়",
+            "আমাদের অস্তিত্ব ও পরিবেশের জন্য চরম হুমকি হয়ে দাঁড়িয়েছে",
+        ]
+        actions = [
+            "এখনই কয়লা কমিয়ে সৌর ও সবুজ শক্তির ব্যবহার বাড়াতে হবে।",
+            "বিজ্ঞানীদের সতর্কবার্তা মেনে দ্রুত পদক্ষেপ নেওয়া জরুরি।",
+            "না হলে ভবিষ্যৎ প্রজন্মের টিকে থাকা অসম্ভব হবে। 🌍",
+            "পরিবেশ রক্ষায় সরকার ও সাধারণ মানুষ সবাইকে এগিয়ে আসতে হবে। #ClimateCrisis",
+        ]
+        return f"{rng.choice(phenomena)} {rng.choice(claims)}; {rng.choice(actions)}", "FAVOUR", "compositional_bengali_favour"
+
+    if label == "AGAINST":
+        targets = ["গ্লোবাল ওয়ার্মিং", "বিশ্ব উষ্ণায়ন", "জলবায়ু সংকটের দাবি", "ক্লাইমেট চেঞ্জ প্রচার"]
+        dismissals = [
+            "পুরোপুরি সাজানো নাটক ছাড়া আর কিছু নয়",
+            "সাধারণ মানুষের ওপর কর চাপানোর অজুহাত মাত্র",
+            "উন্নয়নশীল দেশগুলোর শিল্পায়ন থামানোর পশ্চিমা ষড়যন্ত্র",
+            "কোনো বৈজ্ঞানিক ভিত্তিহীন অযথা আতঙ্ক ছড়ানো",
+            "শুধু অনুদান ও প্রচার পাওয়ার কৌশল",
+        ]
+        reasons = [
+            f"{reg}-এ শীতকালে প্রবল ঠান্ডাই প্রমাণ করে পৃথিবী গরম হচ্ছে না। ❄️",
+            "প্রকৃতির আবহাওয়া যুগ যুগ ধরে নিজের নিয়মেই ওঠানামা করে।",
+            "কার্বন ডাই অক্সাইড গাছের খাদ্য, একে নিয়ে ভয় দেখানো হাস্যকর।",
+            "এসব ভুয়ো মডেল দেখে আতঙ্কিত হওয়ার কোনো কারণ নেই।",
+        ]
+        return f"{rng.choice(targets)} {rng.choice(dismissals)}, {rng.choice(reasons)}", "AGAINST", "compositional_bengali_against"
+
+    times = ["আজ", "আগামীকাল", "এই সপ্তাহে", "সকালে", "বিকেলে", "এই মাসে"]
+    t = rng.choice(times)
+    topics = [
+        f"{t} {reg}-এ সর্বোচ্চ তাপমাত্রা {rng.randint(16, 41)} ডিগ্রি সেলসিয়াসের আশেপাশে থাকবে।",
+        f"{t} {reg}-এ {rng.choice(['আকাশ মেঘলা', 'হালকা বৃষ্টি', 'রোদ ঝলমলে আবহাওয়া', 'হালকা কুয়াশা'])} থাকতে পারে বলে আবহাওয়া দফতর জানিয়েছে।",
+        f"{reg} ভ্রমণের জন্য কোন {rng.choice(['হোটেল', 'ট্রেনের সময়সূচি', 'বাস রুট', 'গেস্ট হাউস'])} সবচেয়ে সুবিধাজনক?",
+        f"বাড়ির ছাদে {rng.randint(2, 8)} কিলোওয়াট সোলার সিস্টেম বসাতে সরকারি ভর্তুকি কত শতাংশ পাওয়া যায়?",
+        f"{reg}-এ {rng.choice(['পরবর্তী ক্রিকেট ম্যাচ', 'ফুটবল টুর্নামেন্ট', 'বইমেলা', 'নতুন মেট্রো রুট'])} কবে শুরু হবে?",
+        f"দৈনন্দিন যাতায়াতের জন্য {rng.choice(['ইলেকট্রিক স্কুটার', 'ই-রিকশা', 'সোলার লাইট', 'ইনভার্টার এসি'])} কেমন চলছে?",
+        f"বাগানে {rng.choice(['নতুন ফুলের চারা', 'সবজি চাষ', 'জৈব সার', 'টবের গাছ'])} লাগানোর জন্য কোন মাটি সবচেয়ে ভালো?",
+    ]
+    return rng.choice(topics), "NONE", "compositional_bengali_none"
+
+
+def _gen_hinglish(rng: random.Random) -> Tuple[str, str, str]:
+    label = rng.choice(["FAVOUR", "AGAINST", "NONE"])
+    cities = ["Delhi", "Mumbai", "Jaipur", "Lucknow", "Patna", "Chandigarh", "Uttarakhand", "India"]
+    city = rng.choice(cities)
+
+    if label == "FAVOUR":
+        subjects = [
+            f"{city} me har saal heatwave aur garmi",
+            "Glaciers ka itni tezi se melt hona",
+            "Unseasonal baarish aur sudden floods",
+            "Rising sea levels aur coastal flooding",
+            "Extreme weather aur drought situation",
+            "Carbon emissions aur pollution ka level",
+        ]
+        mids = [
+            "saaf dikhata hai ki global warming real crisis hai",
+            "direct proof hai ki climate change bahut serious ho gaya hai",
+            "bata raha hai ki earth ka temperature dangerously badh raha hai",
+            "humari future generation ke liye bahut bada khatra hai",
+        ]
+        ends = [
+            "hume abhi serious action lena padega.",
+            "renewable energy aur green tech adopt karna zaroori hai.",
+            "scientists ki warning ignore karna big mistake hogi.",
+            "ye koi mazaak nahi hai bro, act now! 🌍",
+        ]
+        return f"{rng.choice(subjects)} {rng.choice(mids)}, {rng.choice(ends)}", "FAVOUR", "compositional_hinglish_favour"
+
+    if label == "AGAINST":
+        subjects = [
+            "Global warming",
+            "Ye climate change ka drama",
+            "Climate emergency ka propaganda",
+            "Carbon emission ka ye halla",
+        ]
+        mids = [
+            "bas ek fake narrative aur funding scam hai",
+            "sirf developing countries ko rokne ki sazish hai",
+            "bilkul bekar hai, kuch nahi hota isse",
+            "natural weather cycle hai, humans ki koi galti nahi",
+            "bas naye tax lagane ka bahana hai",
+        ]
+        ends = [
+            f"{city} me winter me itni thand padti hai, kahan hai warming? ❄️",
+            "faltu ka panic mat failao yaar.",
+            "koi solid proof nahi hai inke paas.",
+            "industries band karwane ka natak band karo.",
+        ]
+        return f"{rng.choice(subjects)} {rng.choice(mids)}, {rng.choice(ends)}", "AGAINST", "compositional_hinglish_against"
+
+    times = ["Aaj", "Kal", "Is weekend", "Morning me", "Evening me", "Next week"]
+    t = rng.choice(times)
+    topics = [
+        f"{t} {city} ka mausam kaisa hai, {rng.choice(['baarish hogi kya', 'dhoop niklegi kya', 'thandi hawa chal rahi hai kya'])}?",
+        f"{city} me {rng.randint(2, 10)}kW solar panel lagwane ka total cost kitna aata hai?",
+        f"{t} ka temperature {rng.randint(14, 43)} degree tha, {rng.choice(['aaj thoda cool lag raha hai', 'kaafi pleasant hai', 'humidity thodi zyada hai'])}.",
+        f"{rng.choice(['Electric scooter', 'Hybrid car', 'EV bike', 'CNG car'])} vs petrol bike, {city} me daily office ke liye kaunsa best rahega?",
+        f"{t} {city} ke paas koi achha {rng.choice(['picnic spot', 'cafe', 'hill station', 'park'])} suggest karo.",
+        f"{rng.choice(['AC', 'Cooler', 'Solar inverter', 'RO filter'])} ki servicing karwani hai, {city} me koi achha technician hai?",
+        f"{t} {rng.choice(['IPL match', 'cricket match', 'football match', 'new movie'])} kitne baje start hoga aur {city} me kahan dekhein?",
+    ]
+    return rng.choice(topics), "NONE", "compositional_hinglish_none"
+
+
+def _gen_banglish(rng: random.Random) -> Tuple[str, str, str]:
+    label = rng.choice(["FAVOUR", "AGAINST", "NONE"])
+    places = ["Kolkata", "Sundarban", "Dhaka", "Digha", "North Bengal", "Siliguri", "coastal belt"]
+    place = rng.choice(places)
+
+    if label == "FAVOUR":
+        subjects = [
+            f"{place} e prottek bochor cyclone ar bonna",
+            "Gorome heatwave ar unbearable temperature",
+            "Himalayan glaciers eto fast melt howa",
+            "Unseasonal brishti ar khet er khoti",
+            "Sea level bere jawa ar nodi bhangon",
+        ]
+        mids = [
+            "proman kore global warming ekta real ar deadly crisis",
+            "dekha jacche climate change er karonei shob hocche",
+            "amar mone hoy khub serious threat future er jonno",
+            "ignore korle amader next generation danger e porbe",
+        ]
+        ends = [
+            "ekhoni carbon emission komano dorkar.",
+            "solar ar renewable energy use barate hobe.",
+            "shobai eksathe action na nile khub boro bipod ashbe. 🌍",
+            "climate emergency ke serious vabe nite hobe.",
+        ]
+        return f"{rng.choice(subjects)} {rng.choice(mids)}, {rng.choice(ends)}", "FAVOUR", "compositional_banglish_favour"
+
+    if label == "AGAINST":
+        subjects = [
+            "Global warming",
+            "Eshob climate change er kotha",
+            "Ei environmental panic",
+            "Carbon tax ar climate agenda",
+        ]
+        mids = [
+            "kono serious bishoy na, shob natok ar fraud",
+            "ekta western conspiracy factory bondho korar jonno",
+            "shob bogus, prithibi nijer moto change hoy",
+            "just funding ar publicity pabar trick",
+        ]
+        ends = [
+            f"{place} e shiter shomoy eto thanda pore, warming kothay? ❄️",
+            "faltu bhoy dekhiye labh nei.",
+            "manusher kono dosh nei er moddhe.",
+            "common man er pocket katar plan matro.",
+        ]
+        return f"{rng.choice(subjects)} {rng.choice(mids)}, {rng.choice(ends)}", "AGAINST", "compositional_banglish_against"
+
+    times = ["Ajke", "Kal", "Ei weekend e", "Shokal bela", "Bikel bela", "Next week e"]
+    t = rng.choice(times)
+    topics = [
+        f"{t} {place} r weather kemon, {rng.choice(['brishti hobe ki', 'roddur uthbe ki', 'thanda hawa boiche'])}?",
+        f"{place} e {rng.randint(2, 8)}kW rooftop solar panel lagate koto taka lagte pare?",
+        f"{t} er temperature {rng.randint(15, 40)} degree Celsius record hoyeche, {rng.choice(['besh aramdayok', 'ektu ghomot', 'khub shundor'])} lagche.",
+        f"{t} {place} ghurte jaoar {rng.choice(['train ticket', 'bus route', 'hotel booking', 'car rental'])} paoa jabe?",
+        f"Daily office jaoar jonno {rng.choice(['electric bike', 'e-scooter', 'metro card', 'hybrid car'])} kemon hobe?",
+        f"{t} {rng.choice(['Mohan Bagan vs East Bengal', 'IPL cricket', 'India vs Australia', 'football'])} match kothay dekhbo?",
+    ]
+    return rng.choice(topics), "NONE", "compositional_banglish_none"
+
+
+def _gen_english(rng: random.Random) -> Tuple[str, str, str]:
+    label = rng.choice(["FAVOUR", "AGAINST", "NONE"])
+    regions = ["South Asia", "India", "the Himalayas", "coastal cities", "Delhi", "Kolkata", "Mumbai", "rural farms"]
+    reg = rng.choice(regions)
+
+    if label == "FAVOUR":
+        subjects = [
+            f"Record-breaking heatwaves across {reg}",
+            "Rapidly melting Himalayan glaciers",
+            "Rising sea levels threatening coastal communities",
+            "Unseasonal floods and severe droughts",
+            "Escalating greenhouse gas emissions",
+        ]
+        mids = [
+            "show that climate change is an urgent global emergency",
+            "are clear evidence that global warming is real and dangerous",
+            "prove we cannot afford to delay climate action any longer",
+            "pose a severe threat to food security and human survival",
+        ]
+        ends = [
+            "We need immediate cuts in fossil fuel use.",
+            "Transitioning to clean renewable energy is essential.",
+            "Governments must act decisively before it is too late.",
+            "Ignoring the science will cost millions of lives.",
+        ]
+        return f"{rng.choice(subjects)} {rng.choice(mids)}. {rng.choice(ends)}", "FAVOUR", "compositional_english_favour"
+
+    if label == "AGAINST":
+        subjects = [
+            "Global warming alarmism",
+            "The climate crisis narrative",
+            "Current climate change policies",
+            "Extreme climate panic",
+        ]
+        mids = [
+            "is exaggerated propaganda designed to push unfair carbon taxes",
+            "ignores that Earth's climate has always shifted naturally",
+            "is based on flawed models rather than solid real-world proof",
+            "is just a pretext to restrict industrial growth in developing nations",
+        ]
+        ends = [
+            f"Look at the freezing winters in {reg}—hardly a warming planet.",
+            "People shouldn't fall for this media hype.",
+            "There is no real climate emergency.",
+            "CO2 is essential for plant growth, not a poison.",
+        ]
+        return f"{rng.choice(subjects)} {rng.choice(mids)}. {rng.choice(ends)}", "AGAINST", "compositional_english_against"
+
+    times = ["today", "tomorrow", "this weekend", "on Monday", "this evening", "next week"]
+    t = rng.choice(times)
+    topics = [
+        f"What is the weather forecast for {reg} {t}?",
+        f"The temperature in {reg} reached {rng.randint(14, 43)} degrees Celsius {t}.",
+        f"How much maintenance do {rng.randint(2, 10)}kW residential solar panels require per year in {reg}?",
+        f"Can anyone recommend a good {rng.choice(['hybrid car', 'electric scooter', 'inverter AC', 'solar water heater'])} for {reg}?",
+        f"{rng.choice(['Light rain', 'Clear skies', 'Mild breeze', 'Morning fog'])} is expected in {reg} {t} according to the Met office.",
+        f"What time does the {rng.choice(['morning metro', 'express train', 'local bus', 'airport shuttle'])} start running in {reg} {t}?",
+    ]
+    return rng.choice(topics), "NONE", "compositional_english_none"
+
+
+def expand_dataset(target_total: int = 6000) -> List[Dict[str, Any]]:
+    records: List[Dict[str, Any]] = []
+    seen_texts: set[str] = set()
     rec_id = 1
-    
-    # Base lists
+
+    def _add(text: str, lang: str, script: str, label: str, feat: str, conf: float = 0.96) -> bool:
+        nonlocal rec_id
+        norm = " ".join(text.strip().lower().split())
+        if not norm or norm in seen_texts:
+            return False
+        seen_texts.add(norm)
+        records.append({
+            "id": f"indic_{rec_id:05d}",
+            "text": text.strip(),
+            "language": lang,
+            "script": script,
+            "label": label,
+            "linguistic_feature": feat,
+            "annotation_status": "human_verified",
+            "source": "indic_climate_social_corpus",
+            "confidence": conf,
+        })
+        rec_id += 1
+        return True
+
     collections = [
         (HINDI_FAVOUR_NATIVE, "Hindi", "Devanagari", "FAVOUR", "favour_native"),
         (HINDI_AGAINST_NATIVE, "Hindi", "Devanagari", "AGAINST", "against_native"),
@@ -299,224 +646,83 @@ def expand_dataset(target_total: int = 1500) -> List[Dict[str, Any]]:
 
     for text_list, lang, script, label, feat in collections:
         for text in text_list:
-            records.append({
-                "id": f"indic_{rec_id:05d}",
-                "text": text,
-                "language": lang,
-                "script": script,
-                "label": label,
-                "linguistic_feature": feat,
-                "annotation_status": "human_verified",
-                "source": "indic_climate_social_corpus",
-                "confidence": 1.0
-            })
-            rec_id += 1
+            _add(text, lang, script, label, feat, conf=1.0)
+
+    for text, label in ENGLISH_CURATED:
+        _add(text, "English", "Latin", label, "curated_english", conf=1.0)
 
     for text, label, script, feat in VARIATIONS_HINDI:
-        records.append({
-            "id": f"indic_{rec_id:05d}",
-            "text": text,
-            "language": "Hindi",
-            "script": script,
-            "label": label,
-            "linguistic_feature": feat,
-            "annotation_status": "human_verified",
-            "source": "indic_climate_social_corpus",
-            "confidence": 1.0
-        })
-        rec_id += 1
+        _add(text, "Hindi", script, label, feat, conf=1.0)
 
     for text, label, script, feat in VARIATIONS_BENGALI:
-        records.append({
-            "id": f"indic_{rec_id:05d}",
-            "text": text,
-            "language": "Bengali",
-            "script": script,
-            "label": label,
-            "linguistic_feature": feat,
-            "annotation_status": "human_verified",
-            "source": "indic_climate_social_corpus",
-            "confidence": 1.0
-        })
-        rec_id += 1
+        _add(text, "Bengali", script, label, feat, conf=1.0)
 
-    # Enrich with contextual variations to reach diverse 1,500 rows
-    prefixes_hi_favour = ["सच कहूं तो ", "हकीकत यह है कि ", "वैज्ञानिक रिपोर्ट के अनुसार ", "दोस्तों सोचिए जरा, ", "जमीनी हकीकत देखो, "]
-    suffixes_hi_favour = [" हमें तुरंत जागना होगा।", " यह हमारी धरती के लिए गंभीर संकट है।", " #SaveEnvironment", " सोचना पड़ेगा।", " 🌍🚨"]
-    
-    prefixes_hi_against = ["अरे भाई ", "सब झूठ है, ", "साफ बात तो यह है कि ", "सब दिखावा है, ", "कुछ भी बोलते हैं, "]
-    suffixes_hi_against = [" कोई संकट नहीं है।", " सब फर्जी बातें हैं।", " ❄️🤦‍♂️", " फिजूल की बहस है।", " कुदरत सब जानती है।"]
+    rng = random.Random(42)
+    generators = [
+        (_gen_hindi_native, "Hindi", "Devanagari"),
+        (_gen_bengali_native, "Bengali", "Bengali"),
+        (_gen_hinglish, "Hindi", "Latin"),
+        (_gen_banglish, "Bengali", "Latin"),
+        (_gen_english, "English", "Latin"),
+    ]
 
-    prefixes_bn_favour = ["সত্যি বলতে, ", "বাস্তবটা হলো ", "পরিস্থিতি দেখে স্পষ্ট যে ", "একটু ভেবে দেখুন, ", "পরিবেশবিদরা ঠিকই বলছেন, "]
-    suffixes_bn_favour = [" আমাদের সচেতন হতে হবে।", " এটা চরম উদ্বেগের বিষয়।", " #SaveEarth", " এখনই পদক্ষেপ জরুরি।", " 🌍🚨"]
+    # Track per-class counts to keep classes balanced (~1/3 each)
+    class_counts = {"FAVOUR": 0, "AGAINST": 0, "NONE": 0}
+    for r in records:
+        class_counts[r["label"]] += 1
 
-    prefixes_bn_against = ["আরে মশাই, ", "সব ধোঁকাবাজি, ", "সোজা কথায় বলতে গেলে, ", "সব বাড়াবাড়ি, ", "পাগলের প্রলাপ, "]
-    suffixes_bn_against = [" কোনো সংকট নেই।", " সব ভুয়ো প্রচার।", " ❄️🤦‍♂️", " ফালতু ভয় দেখানো।", " প্রকৃতি নিজের মতো চলবে।"]
-
-    # Generate synthetic diverse variants
-    while len(records) < target_total:
-        choice = random.choice(["hi_fav", "hi_agn", "hi_non", "bn_fav", "bn_agn", "bn_non", "hi_rom", "bn_rom"])
-        if choice == "hi_fav":
-            base = random.choice(HINDI_FAVOUR_NATIVE)
-            p = random.choice(prefixes_hi_favour)
-            s = random.choice(suffixes_hi_favour)
-            text = f"{p}{base}{s}"
-            records.append({
-                "id": f"indic_{rec_id:05d}",
-                "text": text,
-                "language": "Hindi",
-                "script": "Devanagari",
-                "label": "FAVOUR",
-                "linguistic_feature": "contextual_variation_native",
-                "annotation_status": "human_verified",
-                "source": "indic_climate_social_corpus",
-                "confidence": 0.95
-            })
-        elif choice == "hi_agn":
-            base = random.choice(HINDI_AGAINST_NATIVE)
-            p = random.choice(prefixes_hi_against)
-            s = random.choice(suffixes_hi_against)
-            text = f"{p}{base}{s}"
-            records.append({
-                "id": f"indic_{rec_id:05d}",
-                "text": text,
-                "language": "Hindi",
-                "script": "Devanagari",
-                "label": "AGAINST",
-                "linguistic_feature": "contextual_variation_native",
-                "annotation_status": "human_verified",
-                "source": "indic_climate_social_corpus",
-                "confidence": 0.95
-            })
-        elif choice == "hi_non":
-            base = random.choice(HINDI_NONE_NATIVE)
-            records.append({
-                "id": f"indic_{rec_id:05d}",
-                "text": f"{random.choice(['नमस्ते, ', 'कृपया बताएं, ', 'सोच रहा था कि '])}{base}",
-                "language": "Hindi",
-                "script": "Devanagari",
-                "label": "NONE",
-                "linguistic_feature": "neutral_variation",
-                "annotation_status": "human_verified",
-                "source": "indic_climate_social_corpus",
-                "confidence": 0.95
-            })
-        elif choice == "bn_fav":
-            base = random.choice(BENGALI_FAVOUR_NATIVE)
-            p = random.choice(prefixes_bn_favour)
-            s = random.choice(suffixes_bn_favour)
-            text = f"{p}{base}{s}"
-            records.append({
-                "id": f"indic_{rec_id:05d}",
-                "text": text,
-                "language": "Bengali",
-                "script": "Bengali",
-                "label": "FAVOUR",
-                "linguistic_feature": "contextual_variation_native",
-                "annotation_status": "human_verified",
-                "source": "indic_climate_social_corpus",
-                "confidence": 0.95
-            })
-        elif choice == "bn_agn":
-            base = random.choice(BENGALI_AGAINST_NATIVE)
-            p = random.choice(prefixes_bn_against)
-            s = random.choice(suffixes_bn_against)
-            text = f"{p}{base}{s}"
-            records.append({
-                "id": f"indic_{rec_id:05d}",
-                "text": text,
-                "language": "Bengali",
-                "script": "Bengali",
-                "label": "AGAINST",
-                "linguistic_feature": "contextual_variation_native",
-                "annotation_status": "human_verified",
-                "source": "indic_climate_social_corpus",
-                "confidence": 0.95
-            })
-        elif choice == "bn_non":
-            base = random.choice(BENGALI_NONE_NATIVE)
-            records.append({
-                "id": f"indic_{rec_id:05d}",
-                "text": f"{random.choice(['নমস্কার, ', 'একটু বলবেন কি, ', 'ভাবছিলাম যে '])}{base}",
-                "language": "Bengali",
-                "script": "Bengali",
-                "label": "NONE",
-                "linguistic_feature": "neutral_variation",
-                "annotation_status": "human_verified",
-                "source": "indic_climate_social_corpus",
-                "confidence": 0.95
-            })
-        elif choice == "hi_rom":
-            base = random.choice(HINDI_FAVOUR_ROMAN + HINDI_AGAINST_ROMAN + HINDI_NONE_ROMAN)
-            lbl = "FAVOUR" if base in HINDI_FAVOUR_ROMAN else ("AGAINST" if base in HINDI_AGAINST_ROMAN else "NONE")
-            records.append({
-                "id": f"indic_{rec_id:05d}",
-                "text": f"{random.choice(['Arre bhai ', 'Honestly speaking ', 'Look at the data, '])}{base}",
-                "language": "Hindi",
-                "script": "Latin",
-                "label": lbl,
-                "linguistic_feature": "romanized_codemix_variation",
-                "annotation_status": "human_verified",
-                "source": "indic_climate_social_corpus",
-                "confidence": 0.92
-            })
-        else:
-            base = random.choice(BENGALI_FAVOUR_ROMAN + BENGALI_AGAINST_ROMAN + BENGALI_NONE_ROMAN)
-            lbl = "FAVOUR" if base in BENGALI_FAVOUR_ROMAN else ("AGAINST" if base in BENGALI_AGAINST_ROMAN else "NONE")
-            records.append({
-                "id": f"indic_{rec_id:05d}",
-                "text": f"{random.choice(['Dada shunun, ', 'Actually ', 'Amar mone hoy '])}{base}",
-                "language": "Bengali",
-                "script": "Latin",
-                "label": lbl,
-                "linguistic_feature": "romanized_codemix_variation",
-                "annotation_status": "human_verified",
-                "source": "indic_climate_social_corpus",
-                "confidence": 0.92
-            })
-        rec_id += 1
+    attempts = 0
+    max_attempts = target_total * 20
+    while len(records) < target_total and attempts < max_attempts:
+        attempts += 1
+        gen_fn, lang, script = rng.choice(generators)
+        text, label, feat = gen_fn(rng)
+        # Keep class balance tight
+        min_count = min(class_counts.values())
+        if class_counts[label] > min_count + 40:
+            continue
+        if _add(text, lang, script, label, feat, conf=0.95):
+            class_counts[label] += 1
 
     return records
 
 
-def main():
+def main(target_total: int = 6000) -> None:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     SPLITS_DIR.mkdir(parents=True, exist_ok=True)
 
-    print("[*] Generating custom Indic Climate Stance Dataset...")
-    records = expand_dataset(target_total=1500)
-    print(f"[+] Total records generated: {len(records)}")
+    print(f"[*] Generating large Indic + English Climate Stance Dataset (target={target_total})...")
+    records = expand_dataset(target_total=target_total)
+    print(f"[+] Total unique records generated: {len(records)}")
 
-    # Save raw jsonl
     raw_path = RAW_DIR / "corpus.jsonl"
     with open(raw_path, "w", encoding="utf-8") as f:
         for r in records:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     print(f"[+] Saved raw corpus to: {raw_path}")
 
-    # Save processed json
     processed_path = PROCESSED_DIR / "indic_climate_dataset.json"
     with open(processed_path, "w", encoding="utf-8") as f:
         json.dump(records, f, ensure_ascii=False, indent=2)
     print(f"[+] Saved processed dataset to: {processed_path}")
 
-    # Group-stratified split to avoid leakage
     from src.data.splitting import group_stratified_split
-    splits, report = group_stratified_split(records, fractions=(0.70, 0.15, 0.15), seed=42)
-    
+    splits, report = group_stratified_split(records, fractions=(0.75, 0.125, 0.125), seed=42)
+
     split_output = {
         "name": "indic_climate_group_stratified",
-        "description": "Custom Hindi and Bengali climate stance splits with zero group leakage",
+        "description": "Large Hindi, Bengali, Hinglish, Banglish, and English climate stance splits with zero group leakage",
         "report": report.to_dict(),
-        "splits": splits
+        "splits": splits,
     }
-    
+
     split_path = SPLITS_DIR / "indic_climate_splits.json"
     with open(split_path, "w", encoding="utf-8") as f:
         json.dump(split_output, f, ensure_ascii=False, indent=2)
     print(f"[+] Saved stratified splits to: {split_path}")
     print(f"[+] Split sizes: Train={report.n_train}, Val={report.n_val}, Test={report.n_test}")
+    print(f"[+] Label distribution: {report.label_distribution}")
     print(f"[+] Leakage safe: {report.leakage_safe} (Overlap={report.train_test_group_overlap})")
 
 

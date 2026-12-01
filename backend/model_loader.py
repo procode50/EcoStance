@@ -12,7 +12,7 @@ from typing import Dict, Any, List, Optional, Tuple
 
 import torch
 import torch.nn as nn
-from transformers import AutoModel, AutoTokenizer
+from transformers import AutoConfig, AutoModel, AutoTokenizer
 from peft import LoraConfig, get_peft_model
 
 # Ensure project root is in sys.path
@@ -27,6 +27,37 @@ from src.models.classification_head import StanceHead
 LABELS = ["FAVOUR", "AGAINST", "NONE"]
 ID2LABEL = {0: "FAVOUR", 1: "AGAINST", 2: "NONE"}
 LABEL2ID = {"FAVOUR": 0, "AGAINST": 1, "NONE": 2}
+
+
+def _load_base_encoder(encoder_name: str, local_files_only: bool = False) -> AutoModel:
+    """Load base encoder from local HF cache (including split snapshot/pr safetensors) or Hub."""
+    try:
+        return AutoModel.from_pretrained(encoder_name, use_safetensors=True, local_files_only=True)
+    except OSError:
+        # Check if config + safetensors/bin exist across different snapshots in local HF cache
+        cache_dir = Path(os.getenv("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
+        repo_dir = cache_dir / f"models--{encoder_name.replace('/', '--')}"
+        if repo_dir.exists():
+            sf_files = sorted(repo_dir.glob("snapshots/*/model.safetensors"))
+            if sf_files:
+                from safetensors.torch import load_file
+                cfg = AutoConfig.from_pretrained(encoder_name, local_files_only=True)
+                encoder = AutoModel.from_config(cfg)
+                raw_sd = load_file(str(sf_files[-1]))
+                clean_sd = {(k[5:] if k.startswith("bert.") else k): v for k, v in raw_sd.items()}
+                encoder.load_state_dict(clean_sd, strict=False)
+                return encoder
+            bin_files = sorted(repo_dir.glob("snapshots/*/pytorch_model.bin"))
+            if bin_files:
+                cfg = AutoConfig.from_pretrained(encoder_name, local_files_only=True)
+                encoder = AutoModel.from_config(cfg)
+                raw_sd = torch.load(bin_files[-1], map_location="cpu", weights_only=True)
+                clean_sd = {(k[5:] if k.startswith("bert.") else k): v for k, v in raw_sd.items()}
+                encoder.load_state_dict(clean_sd, strict=False)
+                return encoder
+        if local_files_only:
+            raise
+        return AutoModel.from_pretrained(encoder_name, use_safetensors=True, local_files_only=False)
 
 
 class CompactStudentSLM(nn.Module):
@@ -49,20 +80,7 @@ class CompactStudentSLM(nn.Module):
             local_files_only = os.getenv("HF_LOCAL_FILES_ONLY", "false").lower() in ("true", "1", "yes")
 
         # Load base encoder (prefer local cache if available, download from Hub if missing and allowed)
-        try:
-            self.encoder = AutoModel.from_pretrained(
-                encoder_name,
-                use_safetensors=True,
-                local_files_only=True
-            )
-        except OSError:
-            if local_files_only:
-                raise
-            self.encoder = AutoModel.from_pretrained(
-                encoder_name,
-                use_safetensors=True,
-                local_files_only=False
-            )
+        self.encoder = _load_base_encoder(encoder_name, local_files_only=local_files_only)
 
         # 1. Depth-prune transformer layers to 4 layers
         if keep_layers < len(self.encoder.encoder.layer):
