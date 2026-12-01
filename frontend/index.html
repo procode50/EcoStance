@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoStance — Indic Climate Stance Detector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Subtle topographic contour atmosphere -->
+  <div class="topo-backdrop" aria-hidden="true">
+    <svg viewBox="0 0 1440 360" preserveAspectRatio="none">
+      <path d="M-60,210 C180,140 320,290 580,220 C840,150 980,70 1230,130 C1360,160 1430,130 1500,100" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.16"/>
+      <path d="M-60,255 C210,185 370,325 630,255 C890,185 1020,105 1270,165 C1390,195 1450,175 1500,150" fill="none" stroke="currentColor" stroke-width="1" opacity="0.11"/>
+      <path d="M-60,300 C240,235 420,350 690,290 C940,235 1080,155 1320,210 C1410,230 1460,220 1500,195" fill="none" stroke="currentColor" stroke-width="1" opacity="0.08"/>
+      <path d="M-60,150 C150,95 310,220 530,165 C760,110 920,35 1170,85 C1320,115 1410,80 1500,55" fill="none" stroke="currentColor" stroke-width="1" opacity="0.09"/>
+    </svg>
+  </div>
+
+  <div class="page-wrap">
+    <header class="site-header">
+      <div class="brand-cluster">
+        <div class="emblem" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="1.5" opacity="0.35"/>
+            <path d="M20 7C13 11 10 17.5 11.5 24C13 30 18.5 32.5 20 32.5C21.5 32.5 27 30 28.5 24C30 17.5 27 11 20 7Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M20 11V32M20 19L25 15M20 24L15 19.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="eyebrow">Indic Climate Stance Detector</div>
+          <h1>EcoStance</h1>
+        </div>
+      </div>
+    </header>
+
+    <section class="mission-strip">
+      <div class="mission-pills">
+        <span class="field-tag">Target Claim: &ldquo;Climate change &amp; global warming is a serious concern&rdquo;</span>
+        <span class="field-tag">Labels: FAVOUR &middot; AGAINST &middot; NONE</span>
+      </div>
+    </section>
+
+    <nav class="nav-rail" role="tablist" aria-label="Workspace views">
+      <button class="nav-tab active" role="tab" aria-selected="true" data-tab="analyzer">
+        <span class="tab-num">01</span>
+        <span>Field Analyzer</span>
+      </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="evaluate">
+        <span class="tab-num">02</span>
+        <span>Evaluation Batch</span>
+        <span class="pill-mini">input.csv &rarr; output</span>
+      </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="overview">
+        <span class="tab-num">03</span>
+        <span>Model &amp; Benchmarks</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: FIELD ANALYZER -->
+    <main id="tab-analyzer" class="tab-panel active">
+      <div class="analyzer-layout">
+        <section class="paper-card">
+          <div class="card-top">
+            <div>
+              <h2>Comment Stance Reader</h2>
+              <p class="card-sub">Paste social-media commentary in Devanagari, Bengali, Romanized Indic, or English.</p>
+            </div>
+            <span class="char-counter mono" id="char-count">0 chars</span>
+          </div>
+
+          <textarea
+            id="single-text"
+            rows="5"
+            placeholder="उदाहरण: जलवायु परिवर्तन हमारे अस्तित्व के लिए सबसे गंभीर खतरा है, हमें तुरंत सौर ऊर्जा अपनानी चाहिए।"
+          ></textarea>
+
+          <div class="control-bar" style="justify-content: flex-end;">
+            <div class="btn-group">
+              <button id="clear-btn" class="btn btn-subtle" type="button">Clear</button>
+              <button id="analyze-btn" class="btn btn-forest" type="button">
+                Classify Stance
+              </button>
+            </div>
+          </div>
+
+          <div class="samples-drawer">
+            <div class="drawer-head">
+              <span>Sample Climate Commentary</span>
+              <span class="shortcut-hint">Tip: Ctrl + Enter to run</span>
+            </div>
+            <div class="sample-grid" id="example-chips"></div>
+          </div>
+
+          <div id="history-drawer" class="history-drawer hidden">
+            <div class="drawer-head">
+              <span>Recent Readings</span>
+              <span id="history-count" class="mono">0</span>
+            </div>
+            <div id="history-list" class="history-list"></div>
+          </div>
+        </section>
+
+        <section class="paper-card reading-card">
+          <div class="card-top">
+            <div>
+              <h2>Diagnostic Reading</h2>
+              <p class="card-sub">Stance distribution &amp; script forensics</p>
+            </div>
+            <span id="single-latency" class="latency-chip mono">Idle</span>
+          </div>
+
+          <div id="single-empty" class="empty-canvas">
+            <div class="leaf-ring" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none">
+                <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.4"/>
+                <path d="M32 16C23 21 20 30 22 39C24 46 30 49 32 49C34 49 40 46 42 39C44 30 41 21 32 16Z" stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.08"/>
+                <path d="M32 22V48M32 31L38 26M32 37L26 32" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <p>Select a sample post or type a comment on the left to inspect climate stance probabilities and linguistic cues.</p>
+          </div>
+
+          <div id="single-error" class="notice notice-error hidden"></div>
+
+          <div id="single-output" class="hidden">
+            <div class="verdict-banner" id="verdict-banner">
+              <div>
+                <div class="micro-label">Detected Stance</div>
+                <div class="verdict-title-row">
+                  <span id="verdict-badge" class="stance-pill">—</span>
+                  <span id="verdict-meaning" class="verdict-meaning"></span>
+                </div>
+              </div>
+              <div class="confidence-readout">
+                <div class="micro-label">Confidence</div>
+                <div id="confidence-value" class="conf-big mono">0.0%</div>
+              </div>
+            </div>
+
+            <!-- 3-Way Stacked Climate Spectrum -->
+            <div class="spectrum-wrap">
+              <div class="spectrum-bar" title="Class probability distribution">
+                <div id="seg-favour" class="seg favour" style="width: 33%"></div>
+                <div id="seg-none" class="seg none" style="width: 34%"></div>
+                <div id="seg-against" class="seg against" style="width: 33%"></div>
+              </div>
+              <div class="prob-rows">
+                <div class="prob-line">
+                  <span class="prob-name"><i class="swatch favour"></i>FAVOUR (Pro-Action)</span>
+                  <div class="meter-track"><div id="prob-favour-bar" class="meter-fill favour"></div></div>
+                  <span id="prob-favour-val" class="prob-pct mono">0.0%</span>
+                </div>
+                <div class="prob-line">
+                  <span class="prob-name"><i class="swatch against"></i>AGAINST (Skeptical)</span>
+                  <div class="meter-track"><div id="prob-against-bar" class="meter-fill against"></div></div>
+                  <span id="prob-against-val" class="prob-pct mono">0.0%</span>
+                </div>
+                <div class="prob-line">
+                  <span class="prob-name"><i class="swatch none"></i>NONE (Neutral / Info)</span>
+                  <div class="meter-track"><div id="prob-none-bar" class="meter-fill none"></div></div>
+                  <span id="prob-none-val" class="prob-pct mono">0.0%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="forensics-grid">
+              <div class="forensic-cell"><span>Language</span><strong id="meta-lang">—</strong></div>
+              <div class="forensic-cell"><span>Script</span><strong id="meta-script">—</strong></div>
+              <div class="forensic-cell"><span>Code-Mixed</span><strong id="meta-mixed">—</strong></div>
+              <div class="forensic-cell"><span>Negation Cue</span><strong id="meta-neg">—</strong></div>
+              <div class="forensic-cell"><span>Runtime</span><strong id="meta-device">—</strong></div>
+              <div class="forensic-cell"><span>64-Tok Cap</span><strong id="meta-trunc">—</strong></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 2: EVALUATION BATCH -->
+    <main id="tab-evaluate" class="tab-panel">
+      <div class="eval-layout">
+        <section class="paper-card">
+          <div class="card-top">
+            <div>
+              <h2>Evaluation Dataset Runner</h2>
+              <p class="card-sub">Built for 1,000+ Bengali &amp; Hindi evaluation samples with strict ID parity</p>
+            </div>
+            <span class="latency-chip mono" id="output-name-preview">output_group_01.csv</span>
+          </div>
+
+          <ol class="workflow-steps">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <strong>Upload <code>input.csv</code></strong>
+                <p>Requires columns <code>Id</code> and <code>text</code> (UTF-8 / BOM supported, up to 10,000 rows).</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                <strong>Set your Group ID</strong>
+                <p>Output file automatically names itself <code>output_&lt;group_id&gt;.csv</code> with exact <code>Id,label</code> columns.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                <strong>Verify &amp; Download</strong>
+                <p>Every ID is checked back-to-back to ensure zero reordering, edits, or dropped rows.</p>
+              </div>
+            </li>
+          </ol>
+
+          <div id="dropzone" class="dropzone" tabindex="0">
+            <input type="file" id="csv-file-input" accept=".csv,text/csv" hidden />
+            <div class="drop-icon" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path d="M16 21V7M16 7L10.5 12.5M16 7L21.5 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M6 21V24.5C6 25.3 6.7 26 7.5 26H24.5C25.3 26 26 25.3 26 24.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="dropzone-title" id="dropzone-title">Drop <code>input.csv</code> here or click to choose file</div>
+            <div class="dropzone-sub" id="dropzone-sub">Preserves original IDs &amp; exact row order</div>
+          </div>
+
+          <div class="field-row-3">
+            <div>
+              <label class="field-label" for="group-id-input">Group ID</label>
+              <input type="text" id="group-id-input" class="field-input" value="group_01" placeholder="e.g. G01" />
+            </div>
+            <div>
+              <label class="field-label" for="id-col-input">ID Column</label>
+              <input type="text" id="id-col-input" class="field-input" value="Id" />
+            </div>
+            <div>
+              <label class="field-label" for="text-col-input">Text Column</label>
+              <input type="text" id="text-col-input" class="field-input" value="text" />
+            </div>
+          </div>
+
+          <div class="eval-cta-row">
+            <button id="load-sample-csv-btn" class="btn btn-subtle" type="button">
+              Load 6-Row Demo CSV
+            </button>
+            <button id="run-eval-btn" class="btn btn-forest" type="button" disabled>
+              Generate Predictions CSV
+            </button>
+          </div>
+
+          <div id="eval-error" class="notice notice-error hidden"></div>
+        </section>
+
+        <section class="paper-card">
+          <div class="card-top">
+            <div>
+              <h2>Submission Dossier &amp; Preview</h2>
+              <p class="card-sub">Live class distribution, language split &amp; schema check</p>
+            </div>
+            <button id="download-csv-btn" class="btn btn-amber hidden" type="button">
+              Download output.csv
+            </button>
+          </div>
+
+          <div id="eval-empty" class="empty-canvas">
+            <p>Upload your <code>input.csv</code> on the left to generate and inspect <code>output_&lt;group_id&gt;.csv</code>.</p>
+          </div>
+
+          <div id="eval-results" class="hidden">
+            <div class="verified-strip">
+              <span class="verified-pill">ID PARITY VERIFIED</span>
+              <span id="eval-summary-line">0 rows verified</span>
+            </div>
+
+            <div class="kpi-strip">
+              <div class="kpi-box"><span>Samples</span><strong id="stat-total">0</strong></div>
+              <div class="kpi-box"><span>Total Time</span><strong id="stat-latency">0 ms</strong></div>
+              <div class="kpi-box"><span>Speed</span><strong id="stat-throughput">0 /s</strong></div>
+              <div class="kpi-box"><span>Fallbacks</span><strong id="stat-fallback">0</strong></div>
+            </div>
+
+            <div class="visual-breakdown">
+              <div class="breakdown-card">
+                <h3>Stance Distribution</h3>
+                <div id="eval-class-chart" class="stacked-mini"></div>
+                <div id="eval-class-dist" class="chip-wrap"></div>
+              </div>
+              <div class="breakdown-card">
+                <h3>Language Coverage</h3>
+                <div id="eval-lang-dist" class="chip-wrap"></div>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Id</th>
+                    <th>Text Preview</th>
+                    <th>label</th>
+                    <th>Conf.</th>
+                    <th>Language</th>
+                  </tr>
+                </thead>
+                <tbody id="eval-preview-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 3: MODEL & BENCHMARKS -->
+    <main id="tab-overview" class="tab-panel">
+      <div class="analyzer-layout">
+        <section class="paper-card">
+          <div class="card-top">
+            <div>
+              <h2>Distilled Student Architecture</h2>
+              <p class="card-sub">Knowledge distillation from 12-layer MuRIL Teacher to 4-layer LoRA Student</p>
+            </div>
+          </div>
+          <div id="model-info-grid" class="forensics-grid"></div>
+
+          <div class="cm-section">
+            <h3>Validation Confusion Matrix</h3>
+            <div id="confusion-matrix-wrap" class="cm-wrap"></div>
+          </div>
+
+          <div class="api-section">
+            <h3>Direct REST API &amp; CLI Usage</h3>
+            <pre id="api-snippet" class="terminal-box"></pre>
+          </div>
+        </section>
+
+        <section class="paper-card">
+          <div class="card-top">
+            <div>
+              <h2>Empirical Benchmarks</h2>
+              <p class="card-sub">Comparison across baselines, teacher &amp; distilled student</p>
+            </div>
+          </div>
+          <div class="table-scroll tall">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Params</th>
+                  <th>Macro F1</th>
+                  <th>Hindi F1</th>
+                  <th>Bengali F1</th>
+                  <th>Latency</th>
+                </tr>
+              </thead>
+              <tbody id="benchmarks-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

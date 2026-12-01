@@ -10,7 +10,6 @@ tokenizers>=0.19
 sentencepiece>=0.2
 accelerate>=0.30
 peft>=0.10
-fastapi>=0.110
-uvicorn>=0.29
+fastapi>=0.115
+uvicorn[standard]>=0.30
 python-multipart>=0.0.9
-spaces

@@ -8,6 +8,7 @@ import csv
 import io
 import json
 import os
+import re
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -16,7 +17,7 @@ from typing import Dict, Any, List, Optional
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse, FileResponse
+from fastapi.responses import JSONResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 
 # Set up paths
@@ -82,6 +83,9 @@ def get_engine() -> StanceInferenceEngine:
 
 @app.get("/", tags=["General"])
 async def root():
+    frontend_index = ROOT / "frontend" / "index.html"
+    if frontend_index.is_file():
+        return FileResponse(frontend_index)
     dist_index = ROOT / "frontend" / "dist" / "index.html"
     if dist_index.is_file():
         return FileResponse(dist_index)
@@ -253,6 +257,159 @@ async def predict_file(
     }
 
 
+VALID_LABELS = {"FAVOUR", "AGAINST", "NONE"}
+
+
+def _sanitize_group_id(group_id: str) -> str:
+    """Sanitize group_id into a safe filename component."""
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", (group_id or "group_01").strip()).strip("_")
+    return cleaned or "group_01"
+
+
+def _evaluate_csv_bytes(
+    content: bytes,
+    group_id: str,
+    id_column: str,
+    text_column: str,
+    eng: StanceInferenceEngine,
+) -> Dict[str, Any]:
+    """Run strict evaluation inference (input.csv -> output_<group_id>.csv) preserving exact IDs & order."""
+    try:
+        decoded = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        decoded = content.decode("latin-1")
+
+    reader = csv.DictReader(io.StringIO(decoded))
+    if not reader.fieldnames:
+        raise HTTPException(status_code=400, detail="Uploaded CSV has no header row.")
+
+    fields_map = {f.strip(): f for f in reader.fieldnames}
+    actual_id_col = (
+        fields_map.get(id_column.strip())
+        or fields_map.get("Id")
+        or fields_map.get("id")
+        or fields_map.get("ID")
+    )
+    actual_text_col = (
+        fields_map.get(text_column.strip())
+        or fields_map.get("text")
+        or fields_map.get("Text")
+        or fields_map.get("comment")
+    )
+
+    if not actual_id_col or not actual_text_col:
+        raise HTTPException(
+            status_code=400,
+            detail=f"CSV must contain '{id_column}' and '{text_column}' columns. Found: {reader.fieldnames}",
+        )
+
+    rows = list(reader)
+    if not rows:
+        raise HTTPException(status_code=400, detail="Uploaded CSV contains 0 data rows.")
+    if len(rows) > 10000:
+        raise HTTPException(status_code=400, detail="CSV exceeds maximum limit of 10,000 rows.")
+
+    input_ids = [r[actual_id_col] for r in rows]
+    texts = [r.get(actual_text_col) or "" for r in rows]
+
+    batch_out = eng.predict_batch(texts, explain=False, batch_size=32)
+    results = batch_out["results"]
+
+    if len(results) != len(input_ids):
+        raise HTTPException(status_code=500, detail="Prediction count mismatch.")
+
+    class_counts = {"FAVOUR": 0, "AGAINST": 0, "NONE": 0}
+    lang_counts: Dict[str, int] = {}
+    fallback_count = 0
+    out_records: List[tuple[str, str]] = []
+    preview: List[Dict[str, Any]] = []
+
+    for idx, (row_id, raw_text, res) in enumerate(zip(input_ids, texts, results)):
+        lbl = res.get("predicted_label")
+        if lbl not in VALID_LABELS:
+            lbl = "NONE"
+            fallback_count += 1
+        class_counts[lbl] += 1
+
+        lng = res.get("language") or "Unknown"
+        lang_counts[lng] = lang_counts.get(lng, 0) + 1
+        out_records.append((row_id, lbl))
+
+        if idx < 50:
+            preview.append({
+                "id": row_id,
+                "text": raw_text[:120],
+                "label": lbl,
+                "confidence": res.get("confidence"),
+                "language": lng,
+                "script": res.get("script"),
+            })
+
+    csv_buf = io.StringIO()
+    writer = csv.writer(csv_buf, lineterminator="\n")
+    writer.writerow(["Id", "label"])
+    writer.writerows(out_records)
+    csv_content = csv_buf.getvalue()
+
+    # Read-back verification: exact headers, row count, ID identity & order, valid labels
+    verify_reader = csv.DictReader(io.StringIO(csv_content))
+    written_rows = list(verify_reader)
+    if verify_reader.fieldnames != ["Id", "label"] or len(written_rows) != len(input_ids):
+        raise HTTPException(status_code=500, detail="Generated CSV failed schema verification.")
+    for expected_id, written_row in zip(input_ids, written_rows):
+        if written_row["Id"] != str(expected_id) or written_row["label"] not in VALID_LABELS:
+            raise HTTPException(status_code=500, detail="Generated CSV failed ID alignment verification.")
+
+    safe_group = _sanitize_group_id(group_id)
+    return {
+        "output_filename": f"output_{safe_group}.csv",
+        "total_samples": len(out_records),
+        "id_alignment_verified": True,
+        "fallback_count": fallback_count,
+        "latency_ms": batch_out["latency_ms"],
+        "throughput_items_per_sec": batch_out["throughput_items_per_sec"],
+        "class_distribution": class_counts,
+        "language_distribution": lang_counts,
+        "preview": preview,
+        "csv_content": csv_content,
+    }
+
+
+@app.post("/api/v1/evaluate", tags=["Evaluation"])
+async def evaluate_csv_json(
+    file: UploadFile = File(...),
+    group_id: str = Form("group_01"),
+    id_column: str = Form("Id"),
+    text_column: str = Form("text"),
+    eng: StanceInferenceEngine = Depends(get_engine),
+):
+    """Evaluate input.csv (Id, text) and return verification stats, preview, and output_<group_id>.csv content."""
+    content = await file.read()
+    return _evaluate_csv_bytes(content, group_id=group_id, id_column=id_column, text_column=text_column, eng=eng)
+
+
+@app.post("/api/v1/evaluate/download", tags=["Evaluation"])
+async def evaluate_csv_download(
+    file: UploadFile = File(...),
+    group_id: str = Form("group_01"),
+    id_column: str = Form("Id"),
+    text_column: str = Form("text"),
+    eng: StanceInferenceEngine = Depends(get_engine),
+):
+    """Evaluate input.csv (Id, text) and stream back output_<group_id>.csv directly."""
+    content = await file.read()
+    result = _evaluate_csv_bytes(content, group_id=group_id, id_column=id_column, text_column=text_column, eng=eng)
+    return Response(
+        content=result["csv_content"].encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{result["output_filename"]}"',
+            "X-Total-Samples": str(result["total_samples"]),
+            "X-ID-Alignment-Verified": "true",
+        },
+    )
+
+
 @app.get("/api/v1/benchmarks", tags=["Research Benchmarks"])
 async def get_benchmarks():
     """Retrieve full research benchmark results, latency measurements, and confusion matrices."""
@@ -264,8 +421,9 @@ async def get_benchmarks():
     }
 
 
-# Serve built React frontend in production if dist exists
-dist_dir = ROOT / "frontend" / "dist"
+# Serve static frontend assets cleanly without shadowing /api/* or /docs
+frontend_dir = ROOT / "frontend"
+dist_dir = frontend_dir / "dist"
 if dist_dir.exists():
     app.mount("/assets", StaticFiles(directory=dist_dir / "assets"), name="assets")
 
@@ -277,6 +435,8 @@ if dist_dir.exists():
         if target_file.is_file():
             return FileResponse(target_file)
         return FileResponse(dist_dir / "index.html")
+elif frontend_dir.exists():
+    app.mount("/static", StaticFiles(directory=frontend_dir), name="static")
 
 
 if __name__ == "__main__":
