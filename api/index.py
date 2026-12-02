@@ -12,6 +12,8 @@ import json
 import re
 import sys
 import time
+import unicodedata
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -39,8 +41,104 @@ from backend.schemas import (
     PredictResponse,
     TokenAttribution,
 )
-from src.data.language_detection import analyze_language
-from src.data.preprocessing import preprocess
+HINDI_ROMAN_STOPWORDS = {
+    "hai", "hain", "ke", "ki", "ka", "ko", "se", "aur", "bhi", "yeh", "woh",
+    "kya", "kyun", "nahi", "nahin", "yaar", "bhai", "par", "pe", "mein", "kar",
+    "raha", "rahe", "karna", "hoga", "sach", "bahut", "aaj", "kuch",
+}
+BENGALI_ROMAN_STOPWORDS = {
+    "ache", "nei", "er", "ke", "ar", "o", "kintu", "eta", "ota", "ki", "keno",
+    "na", "noy", "dada", "khub", "shob", "korte", "hobe", "ashole", "mone",
+    "hoy", "hocche", "bhalo", "ajke", "kothay", "kichu", "bolche",
+}
+NEGATION_LIST = [
+    "नहीं", "नही", "मत", "बिल्कुल नहीं", "कदापि", "ना",
+    "না", "নয়", "নেই", "কখনো", "কিছুই না",
+    "nahi", "nahin", "nai", "na", "mat", "ni", "na hoy",
+]
+URL_RE = re.compile(r"(https?://\S+|www\.\S+)")
+MENTION_RE = re.compile(r"@\w+")
+HASHTAG_RE = re.compile(r"#(\w+)")
+REPEAT_RE = re.compile(r"(.)\1{3,}", flags=re.DOTALL)
+MULTISPACE_RE = re.compile(r"[ \t\u00a0]{2,}")
+NEWLINE_RE = re.compile(r"[\r\n]+")
+
+
+@dataclass
+class _Preprocessed:
+    text: str
+    flags: dict = field(default_factory=dict)
+
+
+@dataclass
+class _LanguageProfile:
+    language: str
+    script: str
+    is_code_mixed: bool
+
+
+def preprocess(text: str, variant: str = "minimal") -> _Preprocessed:
+    raw = "" if text is None else str(text)
+    out = unicodedata.normalize("NFC", raw)
+    out = URL_RE.sub("<URL>", out)
+    out = MENTION_RE.sub("<USER>", out)
+    out = HASHTAG_RE.sub(r"\1", out)
+    out = REPEAT_RE.sub(lambda m: m.group(1) * 3, out)
+    out = MULTISPACE_RE.sub(" ", NEWLINE_RE.sub(" ", out)).strip()
+    return _Preprocessed(
+        text=out,
+        flags={"has_negation": any(c in raw.lower() for c in NEGATION_LIST)},
+    )
+
+
+def analyze_language(text: str) -> _LanguageProfile:
+    counts = {"Devanagari": 0, "Bengali": 0, "Latin": 0, "Other": 0}
+    for ch in text:
+        cp = ord(ch)
+        if 0x0900 <= cp <= 0x097F:
+            counts["Devanagari"] += 1
+        elif 0x0980 <= cp <= 0x09FF:
+            counts["Bengali"] += 1
+        elif (0x0041 <= cp <= 0x005A) or (0x0061 <= cp <= 0x007A):
+            counts["Latin"] += 1
+        elif not ch.isspace() and not unicodedata.category(ch).startswith("P"):
+            counts["Other"] += 1
+
+    total = sum(counts.values())
+    if total == 0:
+        script = "Unknown"
+    else:
+        dom = max(counts, key=counts.get)
+        script = dom if counts[dom] / total >= 0.60 else "Mixed"
+
+    if script == "Devanagari":
+        lang = "Hindi"
+    elif script == "Bengali":
+        lang = "Bengali"
+    else:
+        tokens = [t.lower() for t in re.findall(r"\b[a-zA-Z]+\b", text)]
+        if not tokens:
+            lang = "Unknown"
+        else:
+            hi_hits = sum(1 for t in tokens if t in HINDI_ROMAN_STOPWORDS)
+            bn_hits = sum(1 for t in tokens if t in BENGALI_ROMAN_STOPWORDS)
+            if hi_hits > bn_hits and hi_hits > 0:
+                lang = "Hindi"
+            elif bn_hits > hi_hits and bn_hits > 0:
+                lang = "Bengali"
+            elif hi_hits == 0 and bn_hits == 0:
+                lang = "English"
+            else:
+                lang = "Hindi"
+
+    total_letters = counts["Devanagari"] + counts["Bengali"] + counts["Latin"]
+    is_mixed = False
+    if total_letters > 0:
+        latin_share = counts["Latin"] / total_letters
+        indic_share = (counts["Devanagari"] + counts["Bengali"]) / total_letters
+        is_mixed = (latin_share > 0.15 and indic_share > 0.15) or (script == "Mixed")
+
+    return _LanguageProfile(language=lang, script=script, is_code_mixed=is_mixed)
 
 MODEL_PATH = ROOT / "models" / "vercel" / "tfidf_stance_model.joblib"
 _PIPELINE = None
