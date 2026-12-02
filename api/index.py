@@ -175,6 +175,11 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(Exception)
+async def global_exception_handler(request, exc):
+    return JSONResponse(status_code=500, content={"detail": f"{type(exc).__name__}: {exc}"})
+
+
 @app.get("/api/v1/health", response_model=HealthResponse, tags=["Health"])
 async def health_check():
     try:
