@@ -1,0 +1,178 @@
+{
+  "base_model": "google/muril-base-cased",
+  "layers": 12,
+  "pooling": "mean",
+  "adapters": "LoRA r=8 q/v + head",
+  "trainable_params": 297219,
+  "total_params": 237853443,
+  "epochs": 2,
+  "train_samples": 4307,
+  "latency_ms": 37.08,
+  "test": {
+    "n": 718,
+    "macro_f1": 0.951,
+    "macro_precision": 0.9511,
+    "macro_recall": 0.9512,
+    "weighted_f1": 0.9512,
+    "weighted_precision": 0.9513,
+    "weighted_recall": 0.9513,
+    "accuracy": 0.9513,
+    "balanced_accuracy": 0.9512,
+    "cohen_kappa": 0.9269,
+    "per_class": {
+      "FAVOUR": {
+        "precision": 0.9404,
+        "recall": 0.917,
+        "f1": 0.9286,
+        "support": 241
+      },
+      "AGAINST": {
+        "precision": 0.917,
+        "recall": 0.9364,
+        "f1": 0.9266,
+        "support": 236
+      },
+      "NONE": {
+        "precision": 0.9959,
+        "recall": 1.0,
+        "f1": 0.9979,
+        "support": 241
+      }
+    },
+    "confusion_matrix": [
+      [
+        221,
+        20,
+        0
+      ],
+      [
+        14,
+        221,
+        1
+      ],
+      [
+        0,
+        0,
+        241
+      ]
+    ],
+    "label_order": [
+      "FAVOUR",
+      "AGAINST",
+      "NONE"
+    ]
+  },
+  "per_language": {
+    "Bengali": {
+      "n": 248,
+      "macro_f1": 0.9444,
+      "macro_precision": 0.9447,
+      "macro_recall": 0.9442,
+      "weighted_f1": 0.9474,
+      "weighted_precision": 0.9473,
+      "weighted_recall": 0.9476,
+      "accuracy": 0.9476,
+      "balanced_accuracy": 0.9442,
+      "cohen_kappa": 0.9211,
+      "per_class": {
+        "FAVOUR": {
+          "precision": 0.9259,
+          "recall": 0.9259,
+          "f1": 0.9259,
+          "support": 81
+        },
+        "AGAINST": {
+          "precision": 0.9189,
+          "recall": 0.9067,
+          "f1": 0.9128,
+          "support": 75
+        },
+        "NONE": {
+          "precision": 0.9892,
+          "recall": 1.0,
+          "f1": 0.9946,
+          "support": 92
+        }
+      },
+      "label_order": [
+        "FAVOUR",
+        "AGAINST",
+        "NONE"
+      ]
+    },
+    "English": {
+      "n": 119,
+      "macro_f1": 0.9453,
+      "macro_precision": 0.9441,
+      "macro_recall": 0.9474,
+      "weighted_f1": 0.9497,
+      "weighted_precision": 0.9507,
+      "weighted_recall": 0.9496,
+      "accuracy": 0.9496,
+      "balanced_accuracy": 0.9474,
+      "cohen_kappa": 0.9238,
+      "per_class": {
+        "FAVOUR": {
+          "precision": 0.95,
+          "recall": 0.9048,
+          "f1": 0.9268,
+          "support": 42
+        },
+        "AGAINST": {
+          "precision": 0.8824,
+          "recall": 0.9375,
+          "f1": 0.9091,
+          "support": 32
+        },
+        "NONE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 45
+        }
+      },
+      "label_order": [
+        "FAVOUR",
+        "AGAINST",
+        "NONE"
+      ]
+    },
+    "Hindi": {
+      "n": 351,
+      "macro_f1": 0.9567,
+      "macro_precision": 0.9574,
+      "macro_recall": 0.9562,
+      "weighted_f1": 0.9544,
+      "weighted_precision": 0.9547,
+      "weighted_recall": 0.9544,
+      "accuracy": 0.9544,
+      "balanced_accuracy": 0.9562,
+      "cohen_kappa": 0.9313,
+      "per_class": {
+        "FAVOUR": {
+          "precision": 0.9474,
+          "recall": 0.9153,
+          "f1": 0.931,
+          "support": 118
+        },
+        "AGAINST": {
+          "precision": 0.9248,
+          "recall": 0.9535,
+          "f1": 0.9389,
+          "support": 129
+        },
+        "NONE": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 104
+        }
+      },
+      "label_order": [
+        "FAVOUR",
+        "AGAINST",
+        "NONE"
+      ]
+    }
+  }
+}

@@ -47,13 +47,16 @@ def peak():
     return round(psutil.Process().memory_info().rss / (1024 * 1024), 0)
 
 
+from backend.model_loader import _load_base_encoder
+
+
 class LoRAStance(torch.nn.Module):
     def __init__(self, encoder_name, pooling="cls", keep_layers=None, r=8, dropout=0.1):
         super().__init__()
         self.tok_free = True
         self.encoder_name = encoder_name
         self.pooling = pooling
-        self.encoder = AutoModel.from_pretrained(encoder_name, use_safetensors=True)
+        self.encoder = _load_base_encoder(encoder_name, local_files_only=False)
         if keep_layers:
             self.encoder.encoder.layer = torch.nn.ModuleList(list(self.encoder.encoder.layer)[:keep_layers])
         for p in self.encoder.parameters():

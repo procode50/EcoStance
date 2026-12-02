@@ -72,26 +72,37 @@ def load_gwstance(drop_screening: bool = True) -> list[dict]:
 
 
 def load_custom(path: str | Path | None = None, include_non_human: bool = False) -> list[dict]:
-    """Load the custom Hindi/Bengali corpus (JSONL).
+    """Load the custom Hindi/Bengali/English corpus (JSONL).
 
+    When `path` is None, loads and deduplicates all `*.jsonl` files under
+    `data/raw/custom_climate_dataset/` (e.g. `corpus.jsonl` and `claude_corpus.jsonl`).
     Rows must carry `annotation_status`. Non-human rows (synthetic, pipeline
-    tests, pending) are excluded unless explicitly requested, and even then they
-    are tagged so no downstream step can mistake them for gold.
+    tests, pending) are excluded unless explicitly requested.
     """
-    p = Path(path) if path else RAW / "custom_climate_dataset" / "corpus.jsonl"
-    if not p.exists():
+    if path is not None:
+        files = [Path(path)] if Path(path).exists() else []
+    else:
+        custom_dir = RAW / "custom_climate_dataset"
+        files = sorted(custom_dir.glob("*.jsonl")) if custom_dir.exists() else []
+    if not files:
         return []
     rows = []
-    for line in p.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        r = json.loads(line)
-        status = str(r.get("annotation_status", "")).lower()
-        is_human = status in HUMAN_STATUSES
-        if not is_human and not include_non_human:
-            continue
-        r["_is_human"] = is_human
-        rows.append(r)
+    seen: set[str] = set()
+    for p in files:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            status = str(r.get("annotation_status", "")).lower()
+            is_human = status in HUMAN_STATUSES
+            if not is_human and not include_non_human:
+                continue
+            norm = " ".join(str(r.get("text", "")).strip().lower().split())
+            if not norm or norm in seen:
+                continue
+            seen.add(norm)
+            r["_is_human"] = is_human
+            rows.append(r)
     return rows
 
 

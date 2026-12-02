@@ -32,7 +32,10 @@ class StanceModel(nn.Module):
         try:
             self.encoder = AutoModel.from_pretrained(encoder_name, config=self.config, use_safetensors=True, local_files_only=True)
         except OSError:
-            self.encoder = AutoModel.from_pretrained(encoder_name, config=self.config, use_safetensors=True)
+            from backend.model_loader import _load_base_encoder
+            self.encoder = _load_base_encoder(encoder_name, local_files_only=False)
+            if num_hidden_layers is not None and num_hidden_layers < len(self.encoder.encoder.layer):
+                self.encoder.encoder.layer = nn.ModuleList(list(self.encoder.encoder.layer)[:num_hidden_layers])
         self.head = StanceHead(self.config.hidden_size, num_labels, dropout, pooling)
         self.pooling = pooling
 
