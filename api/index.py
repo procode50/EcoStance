@@ -140,7 +140,7 @@ def analyze_language(text: str) -> _LanguageProfile:
 
     return _LanguageProfile(language=lang, script=script, is_code_mixed=is_mixed)
 
-MODEL_PATH = ROOT / "models" / "vercel" / "tfidf_stance_model.joblib"
+MODEL_PATH = ROOT / "models" / "vercel" / "tfidf_stance_model.dat"
 _PIPELINE = None
 
 
@@ -289,7 +289,7 @@ async def health_check():
         status="healthy" if loaded else "degraded",
         model_loaded=loaded,
         model_name="TF-IDF Combined + Calibrated Linear SVM (Vercel Serverless)",
-        checkpoint="tfidf_stance_model.joblib",
+        checkpoint="tfidf_stance_model.dat",
         device="cpu-serverless",
         version="0.1.0",
     )
