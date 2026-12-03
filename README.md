@@ -14,7 +14,7 @@ pinned: false
 
 > *"Climate change and global warming is a serious concern."*
 
-Built on a **4-layer depth-pruned MuRIL Student Small Language Model (SLM)** with **PEFT LoRA** adapters and **Knowledge Distillation**, EcoStance serves both a custom web interface and a FastAPI REST API.
+Built on a **4-layer depth-pruned MuRIL Student Small Language Model (SLM)** with **PEFT LoRA** adapters and **Knowledge Distillation**, EcoStance serves both a custom web interface and a FastAPI REST API
 
 ---
 
