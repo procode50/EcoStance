@@ -16,7 +16,7 @@ pinned: false
 
 Built on a **4-layer depth-pruned MuRIL Student Small Language Model (SLM)** with **PEFT LoRA** adapters and **Knowledge Distillation**, EcoStance serves both a custom web interface and a FastAPI REST API
 
----
+--
 
 ## Key Features
 
